@@ -1,0 +1,18 @@
+# systemd unit: start the Docker Compose stack on boot.
+#   sudo cp deploy/rag-docs-assistant.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rag-docs-assistant
+[Unit]
+Description=RAG Docs Assistant (Docker Compose stack)
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/rag-docs-assistant
+ExecStart=/usr/bin/docker compose up -d
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
