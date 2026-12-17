@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Docs Assistant</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e5e7eb; --accent:#1f6feb; --ok:#1a7f37; --bad:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#8b949e; --line:#30363d; --accent:#4493f8; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 24px; max-width:1300px; margin:auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  input, select, textarea, button { font:inherit; color:inherit; }
+  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; }
+  button { padding:8px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  ul.files { list-style:none; padding:0; margin:8px 0 0; max-height:220px; overflow:auto; }
+  ul.files li { display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed var(--line); font-size:13px; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); white-space:nowrap; }
+  .badge.indexed { color:var(--ok); border-color:var(--ok); }
+  .badge.failed { color:var(--bad); border-color:var(--bad); }
+  #chat { min-height:360px; max-height:60vh; overflow:auto; }
+  .msg { padding:10px 12px; border-radius:10px; margin:8px 0; white-space:pre-wrap; }
+  .msg.user { background:color-mix(in srgb, var(--accent) 12%, transparent); }
+  .msg.bot { border:1px solid var(--line); }
+  .sources { margin-top:8px; font-size:13px; }
+  .sources details { border-top:1px dashed var(--line); padding:4px 0; }
+  .sources summary { cursor:pointer; }
+  .cited summary { font-weight:600; }
+  .meta { font-size:12px; color:var(--muted); margin-top:6px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:13px; }
+  .stats b { display:block; font-size:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 RAG Docs Assistant</h1>
+  <select id="project" style="width:auto"></select>
+  <input id="newProject" placeholder="New project name" style="width:200px">
+  <button class="secondary" id="createProject">Create</button>
+  <input id="apiKey" placeholder="API key (if enabled)" style="width:200px; margin-inline-start:auto" type="password">
+  <span id="health" class="muted"></span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>Documents</h2>
+      <input type="file" id="files" multiple accept=".pdf,.txt,.md,.markdown">
+      <div class="row"><button id="upload">Upload</button><button class="secondary" id="index">Process &amp; index</button></div>
+      <div id="jobStatus" class="muted" style="margin-top:6px"></div>
+      <ul class="files" id="fileList"></ul>
+    </div>
+    <div class="card">
+      <h2>Project stats</h2>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h2>Ask (Arabic or English)</h2>
+      <div id="chat"></div>
+      <div class="row">
+        <textarea id="question" rows="2" placeholder="e.g. How many annual leave days do employees get? / ما هي مدة الاسترجاع؟"></textarea>
+      </div>
+      <div class="row">
+        <select id="mode" style="width:auto">
+          <option value="stream">Streaming answer</option>
+          <option value="agent">Agent (tool calling)</option>
+          <option value="simple">Simple RAG</option>
+          <option value="extractive">Passages only</option>
+        </select>
+        <button id="ask">Ask</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$("apiKey").value = localStorage.getItem("apiKey") || "";
+$("apiKey").onchange = () => localStorage.setItem("apiKey", $("apiKey").value);
+const headers = (extra = {}) => ({ ...(($("apiKey").value) ? { "X-API-Key": $("apiKey").value } : {}), ...extra });
+const pid = () => $("project").value;
+const isArabic = (t) => (t.match(/[\u0600-\u06FF]/g) || []).length > (t.match(/[A-Za-z]/g) || []).length;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: headers(opts.headers) });
+  if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+  return r.status === 204 ? null : r.json();
+}
+
+async function loadHealth() {
+  try { const h = await api("/api/v1/health"); $("health").textContent = `${h.vector_db} · ${h.embedding} · ${h.generation}`; }
+  catch (e) { $("health").textContent = "API not reachable"; }
+}
+
+async function loadProjects(selectId) {
+  const list = await api("/api/v1/projects");
+  $("project").innerHTML = list.map(p => `<option value="${p.id}">${p.id} · ${p.name}</option>`).join("") || `<option value="1">1 · (new)</option>`;
+  if (selectId) $("project").value = selectId;
+  refresh();
+}
+
+async function refresh() {
+  const files = await api(`/api/v1/data/files/${pid()}`).catch(() => []);
+  $("fileList").innerHTML = files.map(f => `<li><span>${f.original_name}</span><span class="badge ${f.status}">${f.status} · ${f.num_chunks}</span></li>`).join("")
+    || `<li class="muted">No files yet</li>`;
+  const s = await api(`/api/v1/projects/${pid()}/stats`).catch(() => null);
+  $("stats").innerHTML = s ? [["Files", s.files], ["Indexed chunks", `${s.indexed_chunks}/${s.chunks}`], ["Questions", s.questions],
+    ["Unanswered", s.questions_without_sources], ["Tokens", s.prompt_tokens + s.completion_tokens], ["Est. cost", `$${s.estimated_cost_usd}`],
+    ["Avg latency", `${s.avg_latency_ms} ms`], ["Vectors", s.vector_index.vectors ?? 0]].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("") : "";
+}
+
+$("createProject").onclick = async () => {
+  const name = $("newProject").value.trim(); if (!name) return;
+  const p = await api("/api/v1/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+  $("newProject").value = ""; loadProjects(p.id);
+};
+
+$("upload").onclick = async () => {
+  const fd = new FormData(); for (const f of $("files").files) fd.append("files", f);
+  if (!fd.has("files")) return;
+  const res = await api(`/api/v1/data/upload/${pid()}`, { method: "POST", body: fd });
+  $("jobStatus").textContent = res.map(r => `${r.filename}: ${r.signal}`).join(" · ");
+  $("files").value = ""; refresh();
+};
+
+$("index").onclick = async () => {
+  $("index").disabled = true; $("jobStatus").textContent = "Processing…";
+  try {
+    let job = await api(`/api/v1/data/process-and-push/${pid()}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    while (job.status === "PENDING" || job.status === "STARTED") {
+      await new Promise(r => setTimeout(r, 1500));
+      job = await api(`/api/v1/tasks/${job.task_execution_id}`);
+    }
+    const r = job.result || {};
+    $("jobStatus").textContent = job.status === "SUCCESS"
+      ? `Done: ${r.processing?.inserted_chunks ?? 0} chunks, ${r.indexing?.inserted_vectors ?? 0} vectors` : `Failed: ${JSON.stringify(r)}`;
+  } catch (e) { $("jobStatus").textContent = e.message; }
+  $("index").disabled = false; refresh();
+};
+
+function bubble(cls, text) {
+  const d = document.createElement("div"); d.className = `msg ${cls}`; d.dir = isArabic(text) ? "rtl" : "ltr"; d.textContent = text;
+  $("chat").appendChild(d); $("chat").scrollTop = 1e9; return d;
+}
+
+function renderSources(el, sources, cited) {
+  if (!sources.length) return;
+  const box = document.createElement("div"); box.className = "sources"; box.dir = "ltr";
+  box.innerHTML = sources.map(s => `<details class="${(cited ? cited.includes(s.label) : s.cited) ? "cited" : ""}">
+    <summary>[${s.label}] ${s.filename}${s.page ? " · p." + s.page : ""} <span class="muted">score ${s.score}</span></summary>
+    <div class="muted" dir="auto">${s.snippet.replace(/</g, "&lt;")}</div></details>`).join("");
+  el.appendChild(box);
+}
+
+$("ask").onclick = async () => {
+  const q = $("question").value.trim(); if (!q) return;
+  $("question").value = ""; bubble("user", q); const out = bubble("bot", "…"); $("ask").disabled = true;
+  try {
+    if ($("mode").value !== "stream") {
+      const a = await api(`/api/v1/nlp/index/answer/${pid()}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: q, mode: $("mode").value }) });
+      out.textContent = a.answer; out.dir = isArabic(a.answer) ? "rtl" : "ltr"; renderSources(out, a.sources);
+      out.insertAdjacentHTML("beforeend", `<div class="meta">${a.mode} · ${a.latency_ms} ms · ${a.prompt_tokens + a.completion_tokens} tokens · $${a.cost_usd} · searches: ${a.searches.join(" | ")}</div>`);
+    } else {
+      const r = await fetch(`/api/v1/nlp/index/answer/${pid()}/stream`, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify({ text: q }) });
+      if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", text = "", sources = [];
+      out.textContent = "";
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, i); buf = buf.slice(i + 2);
+          const ev = (block.match(/^event: (.*)$/m) || [])[1], data = JSON.parse((block.match(/^data: (.*)$/m) || [])[1] || "null");
+          if (ev === "sources") sources = data;
+          else if (ev === "token") { text += data; out.textContent = text; out.dir = isArabic(text) ? "rtl" : "ltr"; }
+          else if (ev === "done") { renderSources(out, sources, data.cited.length ? data.cited : null);
+            out.insertAdjacentHTML("beforeend", `<div class="meta">${data.mode} · ${data.latency_ms} ms · ${data.prompt_tokens + data.completion_tokens} tokens · $${data.cost_usd}</div>`); }
+          else if (ev === "error") out.textContent = "Error: " + data.message;
+        }
+      }
+    }
+  } catch (e) { out.textContent = "Error: " + e.message; }
+  $("ask").disabled = false; refresh();
+};
+$("question").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask").click(); } });
+$("project").onchange = refresh;
+loadHealth(); loadProjects();
+</script>
+</body>
+</html>
