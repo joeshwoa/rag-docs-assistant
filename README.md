@@ -13,7 +13,7 @@ questions over a REST API, a web UI or WhatsApp. Every answer cites its sources 
 
 - Ask "ما هي مدة استرجاع المنتج؟" or "How many leave days do I get?" and get a short answer with `[S1]` citations that point to the exact file and page.
 - An LLM agent decides what to search (tool calling), can search again in the other language, and refuses to guess when the documents do not say.
-- One `docker compose up` starts 13 services: API, workers, queue, cache, database, reverse proxy and monitoring.
+- One `docker compose up` starts 12 services: API, workers, queue, cache, database, reverse proxy and monitoring.
 - 44 automated tests run on every push, including end-to-end tests on a real PostgreSQL + pgvector database.
 
 **Stack:** FastAPI · PostgreSQL + pgvector (or Qdrant) · SQLAlchemy 2 async + Alembic · Celery + RabbitMQ + Redis + Flower ·
