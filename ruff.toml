@@ -1,0 +1,10 @@
+line-length = 160
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008"]  # FastAPI's Depends()/File() in defaults is the intended pattern
+
+[lint.per-file-ignores]
+"app/templates/locales/*.py" = ["E501"]
+"tests/*.py" = ["B905"]

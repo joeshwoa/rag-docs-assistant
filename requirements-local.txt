@@ -1,0 +1,4 @@
+# Optional: local embeddings with no API key (EMBEDDING_BACKEND=local).
+# Install CPU-only torch first to keep the image small:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+sentence-transformers>=3.0
