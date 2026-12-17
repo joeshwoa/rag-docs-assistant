@@ -1,8 +1,20 @@
 # RAG Docs Assistant
 
+[![CI](https://github.com/joeshwoa/rag-docs-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/joeshwoa/rag-docs-assistant/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-async-009688)
+![pgvector](https://img.shields.io/badge/PostgreSQL-pgvector-336791)
+
 A production-shaped **Retrieval-Augmented Generation** platform for company documents in **Arabic and English**.
 Upload PDFs, Markdown and text files into isolated projects, process and index them in the background, then ask
 questions over a REST API, a web UI or WhatsApp. Every answer cites its sources (file and page).
+
+**At a glance**
+
+- Ask "ما هي مدة استرجاع المنتج؟" or "How many leave days do I get?" and get a short answer with `[S1]` citations that point to the exact file and page.
+- An LLM agent decides what to search (tool calling), can search again in the other language, and refuses to guess when the documents do not say.
+- One `docker compose up` starts 13 services: API, workers, queue, cache, database, reverse proxy and monitoring.
+- 44 automated tests run on every push, including end-to-end tests on a real PostgreSQL + pgvector database.
 
 **Stack:** FastAPI · PostgreSQL + pgvector (or Qdrant) · SQLAlchemy 2 async + Alembic · Celery + RabbitMQ + Redis + Flower ·
 OpenAI-compatible LLMs (OpenAI, OpenRouter, Ollama, vLLM) and Cohere · Prometheus + Grafana · nginx · Docker Compose · GitHub Actions
