@@ -1,0 +1,11 @@
+[
+  {"question": "How many days of annual leave do full-time employees get?", "expected_file": "leave_policy.md", "expected_text": "21"},
+  {"question": "Do I need a medical certificate for sick leave?", "expected_file": "leave_policy.md", "expected_text": "certificate"},
+  {"question": "How many days per week can I work remotely?", "expected_file": "leave_policy.md", "expected_text": "2 days"},
+  {"question": "How long must passwords be?", "expected_file": "it_security_policy.pdf", "expected_text": "12 characters"},
+  {"question": "Where do I report a phishing email?", "expected_file": "it_security_policy.pdf", "expected_text": "security@"},
+  {"question": "ما هي مدة استرجاع المنتج؟", "expected_file": "return_policy_ar.md", "expected_text": "١٤"},
+  {"question": "ما هو رقم الخط الساخن لخدمة العملاء؟", "expected_file": "return_policy_ar.md", "expected_text": "١٩٠٠٠"},
+  {"question": "كم تكلفة الشحن؟", "expected_file": "shipping_faq_ar.txt", "expected_text": "٥٠"},
+  {"question": "مدة التوصيل داخل القاهرة كام يوم؟", "expected_file": "shipping_faq_ar.txt", "expected_text": "القاهرة"}
+]
