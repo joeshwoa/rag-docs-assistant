@@ -129,7 +129,7 @@ and point `GENERATION_BASE_URL` at `http://ollama:11434/v1`).
 | `EMBEDDING_API_KEY` | embeddings API. Not needed with `EMBEDDING_BACKEND=local` |
 | `COHERE_API_KEY` | only when a Cohere backend is selected |
 | `API_KEYS` | the keys clients send as `X-API-Key` |
-| `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `REDIS_PASSWORD`, `FLOWER_PASSWORD`, `GRAFANA_PASSWORD` | infrastructure |
+| `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `REDIS_PASSWORD`, `FLOWER_PASSWORD`, `GRAFANA_PASSWORD` | infrastructure; required, Compose refuses to start without them (no built-in defaults) |
 | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | only for the WhatsApp channel |
 
 `EMBEDDING_DIM` must match the embedding model. Collections are named `collection_{dim}_{project_id}`, so switching models
